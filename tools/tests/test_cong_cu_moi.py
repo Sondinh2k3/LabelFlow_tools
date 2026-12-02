@@ -109,3 +109,23 @@ def test_tao_du_an_labelflow_vnroad():
                      "xe_may_xe_dap #0000E6", "o_to #00008E", "xe_tai_xe_buyt #003C64", "xe_tho_so #770B20",
                      "nguoi #DC143C", "dong_vat #00C8C8", "khac #FFFF00"]
     assert "road_extent" in r.stderr and "cityscapes_semantic" in r.stderr
+
+
+def test_chia_lo(tmp_path):
+    files = {f"{'train' if i < 8 else 'val'}/{i:05d}.png": anh_ngau_nhien(i) for i in range(10)}
+    goc = cay(tmp_path / "images", files)
+    ra = tmp_path / "batches"
+    r = chay("chia_lo.py", goc, "--lo", "lo01", "--nguoi", "an", "binh", "--ra", ra, "--gan-doi", "0.2",
+             "--so-anh", "6", "--cau-hinh", MAU_YAML)
+    assert r.returncode == 0, r.stderr
+    log = doc_csv(ra / "giao_viec.csv")
+    assert len({x["ten"] for x in log}) == 6 and sum(x["gan_doi"] == "1" for x in log) == 1
+    for x in log:
+        assert (ra / f"lo01_{x['nguoi']}" / x["tap"] / f"{x['ten']}.png").is_file()
+    doi = next(x["ten"] for x in log if x["gan_doi"] == "1")
+    assert {x["nguoi"] for x in log if x["ten"] == doi} == {"an", "binh"}
+    r = chay("chia_lo.py", goc, "--lo", "lo02", "--nguoi", "an", "--ra", ra, "--cau-hinh", MAU_YAML)
+    log2 = [x for x in doc_csv(ra / "giao_viec.csv") if x["lo"] == "lo02"]
+    assert len(log2) == 4 and not ({x["ten"] for x in log2} & {x["ten"] for x in log})   # không giao lại
+    assert chay("chia_lo.py", goc, "--lo", "lo02", "--nguoi", "an", "--ra", ra,
+                "--cau-hinh", MAU_YAML).returncode != 0
