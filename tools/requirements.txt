@@ -1,4 +1,5 @@
-# convert_labelflow.py, check_labels.py, overlay.py, agreement.py, test_events.py (đã thử với Python 3.12)
+# convert_labelflow.py, check_labels.py, overlay.py, agreement.py, kiem_tra_anh.py, kiem_tra_trung_lap.py,
+# chia_lo.py, tao_du_an.py, du_an/vnroad/test_events.py (đã thử với Python 3.12)
 numpy>=2,<3
 Pillow>=11,<14
 opencv-python-headless>=4.9,<6

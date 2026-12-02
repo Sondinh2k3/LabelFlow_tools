@@ -1,5 +1,7 @@
 # Hướng dẫn lọc và gán nhãn dữ liệu — phát hiện dị vật trên lòng đường
 
+> **Ghi chú (02/12/2026):** phần công cụ (`tools/lop.yaml`, `videos.csv`, tên `<video_id>_<giây>`) đã thay bằng gói dự án `tools/du_an/vnroad/du_an.yaml` và chia tập theo thư mục `train/ val/ test/`; thao tác cụ thể xem `huong_dan_thao_tac_labelflow.md` và `tools/README.md`.
+
 | Mục                 | Nội dung                                                                                                                                                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Phiên bản           | 3.1                                                                                                                                                                                                                      |

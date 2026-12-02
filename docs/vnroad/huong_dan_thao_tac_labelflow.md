@@ -3,9 +3,9 @@
 | Mục         | Nội dung                                                                                                                               |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Áp dụng cho | `Huong_dan_loc_va_gan_nhan_du_lieu_v3.md` bản 3.1 (11 lớp + Bỏ qua, đa giác lòng đường)                                                |
-| Ngày        | 18/11/2026 (thay `Huong_dan_gan_nhan_bang_LabelFlow.md` bản 16/11: bỏ lớp `bo_qua`, chỗ chưa tô = Bỏ qua, script chuyển sang `tools/`) |
+| Ngày        | 02/12/2026 (bản 18/11: thay `Huong_dan_gan_nhan_bang_LabelFlow.md`). Bản này: `tools/` tổng quát, cấu hình dự án `tools/du_an/vnroad/du_an.yaml` (nhãn bản 4), chia tập theo thư mục `train/ val/ test/`, không cần `videos.csv` hay tên `<video_id>_<giây>` |
 | Người dùng  | Trưởng nhóm, người gán nhãn, người duyệt, kỹ sư ML                                                                                     |
-| Script      | `tools/` (xem `tools/README.md`). Trong gói phát hành: `vnroad\tools\`                                                                 |
+| Script      | `tools/` (xem `tools/README.md`), luôn kèm `--cau-hinh tools\du_an\vnroad\du_an.yaml`. Trong gói phát hành: `vnroad\tools\`           |
 | Kiểm chứng  | `bao_cao_kiem_tra_labelflow.md` (dự án `test_vong_1`, 18/11/2026)                                                                      |
 | Lưu ý       | Giao diện LabelFlow là **tiếng Anh**; tên nút trong tài liệu viết **in đậm**, đúng như trên màn hình                                   |
 
@@ -13,15 +13,16 @@ Tài liệu này nói **bấm gì, ở đâu, theo thứ tự nào**. Quy tắc 
 
 ---
 
-## 0. Ba điều đã kiểm chứng, phải nhớ
+## 0. Bốn điều đã kiểm chứng, phải nhớ
 
 | #   | Hành vi của LabelFlow                                                                                                                                                                 | Hệ quả khi gán                                                                                                                                                                          |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | **Pixel chưa tô xuất ra 255 = Bỏ qua** (không phải Khác). Cục tẩy (`E`) cũng trả pixel về 255                                                                                         | Khe hở nhỏ quanh vật không gây hại. Nhưng **vật quên tô cũng thành Bỏ qua**: mô hình không học được nó. Trong lòng đường không được để trống chỗ nào; trời, cây, nhà cũng phải tô (thô) |
 | 2   | **Tô sau ghi đè tô trước** (cọ, đa giác tô, SAM _Apply mask_). Chỉ SAM _Apply to unlabeled only_ (Shift+Enter) là không đè                                                            | Tô **Mặt đường phủ rộng trước**, tô vật **sau**. Muốn đổi lớp một vùng thì tô đè bằng lớp đúng, không cần tẩy                                                                           |
-| 3   | **Ignore template áp cho mọi ảnh chưa duyệt có cùng kích thước** trong project (không chọn được theo camera); bỏ qua ảnh chưa có mặt nạ semantic; tô sau có thể đè lên vùng đã Bỏ qua | **Mỗi camera một project.** Áp template **sau** khi nạp nhãn sơ bộ, và áp lại một lần trước khi chuyển duyệt                                                                            |
+| 3   | **Ignore template áp cho mọi ảnh chưa duyệt có cùng kích thước** trong project (không chọn được theo camera)                                                                         | **Dự án này KHÔNG dùng Ignore template** (camera khác nhau có cùng kích thước ảnh). Vùng taplo, kính, mui xe, phản chiếu: **tô tay** bằng dòng `255 · Ignore / uncertain` (mục 2.3)   |
+| 4   | **Ảnh nhập ở chế độ linked**: app nhớ đường dẫn gốc; tập của ảnh = **tên thư mục cha** (`train`, `val`, `test`). **Copy into project** đổi tên ảnh thành `media/<sha256>.png`, mất tên và thư mục gốc | **Luôn import linked. Không đổi tên, không di chuyển, không sửa ảnh sau khi đã import** (app báo _Linked image changed_; script không suy được tập). Ảnh Copy into project bị script chặn |
 
-**LabelFlow không làm** (dùng công cụ khác): kiểm kê video, chia tập (`videos.csv`); trích khung + cắt phần trời (FFmpeg, mục 1.5); lọc mờ/trùng, chọn ảnh theo đa dạng (script riêng); nhãn đoạn `test_segments.csv` (bảng tính); làm mờ mặt, biển số (trước khi đưa ảnh vào); huấn luyện.
+**LabelFlow không làm** (dùng công cụ khác): kiểm kê video, chia tập (đặt ảnh vào thư mục `train/ val/ test/` trước khi import); trích khung + cắt phần trời (FFmpeg, mục 1.5); lọc mờ/trùng, chọn ảnh theo đa dạng (script riêng); nhãn đoạn `test_segments.csv` (bảng tính); làm mờ mặt, biển số (trước khi đưa ảnh vào); huấn luyện.
 
 ---
 
@@ -66,52 +67,62 @@ Theo v3 §11:
 
 ```
 E:\vnroad\
-  manifest\        videos.csv, clips.csv, frames.csv, test_events.csv, test_segments.csv
-  ignore\          mặt nạ Bỏ qua cố định theo camera (PNG, trắng = bỏ qua)
-  batches\         ảnh giao cho người gán, mỗi video một thư mục con (mục 1.6)
+  manifest\        clips.csv, frames.csv, test_events.csv, test_segments.csv (videos.csv: tuỳ chọn, mục 9)
+  ignore\          mặt nạ Bỏ qua cố định (PNG, trắng = bỏ qua) cho --ignore-dir (tuỳ chọn)
+  images\          ảnh đã chọn, CHIA SẴN THEO TẬP: train\ val\ test\ (mục 1.6)
+  batches\         ảnh giao cho người gán: <lô>_<người>\{train,val,test}\ (mục 1.6)
   prelabel\        nhãn sơ bộ, PNG trùng tên ảnh
   labelflow_export\  thư mục xuất của LabelFlow, mỗi người gán một
-  data\            do tools\convert_labelflow.py sinh: images\ masks\ road\ edge\ list\ ...
+  data_v1\ data_v2\ ...  do tools\convert_labelflow.py sinh, MỖI LẦN GỘP MỘT THƯ MỤC MỚI
 ```
 
-`videos.csv` tối thiểu có `video_id` và `tap` (train/val/test); thêm `mat_na_bo_qua` nếu camera có mặt nạ cố định:
-
-```csv
-video_id,ngay_quay,buoi,tuyen,tap,ty_le_cat_tren,mat_na_bo_qua
-VID2_0611,2026-11-06,sang,Nguyen Trai,train,0.30,cam_A.png
-VID3_0611,2026-11-06,sang,Thanh Xuan,val,0.30,cam_A.png
-VID4_0611,2026-11-06,chieu,Tuyen moi,test,0.30,
-```
-
-Cột `mat_na_bo_qua` trống thì script tìm `ignore\<video_id>.png`; không có file thì bỏ qua.
+Cấu hình của dự án (bộ lớp, layer, ngưỡng kiểm tra, cách chia tập) nằm trong **`tools\du_an\vnroad\du_an.yaml`**; mọi lệnh `tools\` nhận `--cau-hinh tools\du_an\vnroad\du_an.yaml`.
 
 ### 1.5. Trích khung, cắt phần trời, đặt tên
 
-**Tên ảnh bắt buộc `<video_id>_<giây>.png`**, ví dụ `VID4_0611_00232.0.png`. Script lấy `video_id` là phần trước dấu `_` cuối cùng.
+**Tên ảnh tuỳ ý nhưng phải DUY NHẤT trên toàn bộ dữ liệu** (mọi tập, mọi lô): LabelFlow khớp nhãn sơ bộ theo tên, script gộp và chống rò rỉ theo tên và SHA-256. Không bắt buộc dạng `<video_id>_<giây>`; quy ước gợi ý (chỉ để script cảnh báo khi lệch, `chia_tap.tien_to`): ảnh train `00001.png`, ảnh val `val_00001.png`, ảnh test `test_00001.png`.
 
-Ví dụ trích 2 khung/giây, cắt 30% phía trên (`ty_le_cat_tren = 0,30`), rồi đổi số thứ tự khung thành giây (khung n ứng với giây (n−1)/2):
+Ví dụ trích 2 khung/giây, cắt 30% phía trên (`ty_le_cat_tren = 0,30`):
 
 ```powershell
 New-Item -ItemType Directory -Force E:\vnroad\frames_raw\VID2_0611
-ffmpeg -i D:\video_goc\VID2_0611.mp4 -vf "fps=2,crop=iw:ih*0.70:0:ih*0.30" E:\vnroad\frames_raw\VID2_0611\%06d.png
-python -c "import sys,pathlib; d=pathlib.Path(sys.argv[1]); v=sys.argv[2]; fps=float(sys.argv[3]); [p.rename(d/f'{v}_{(int(p.stem)-1)/fps:07.1f}.png') for p in sorted(d.glob('[0-9]*.png'))]" E:\vnroad\frames_raw\VID2_0611 VID2_0611 2
+ffmpeg -i D:\video_goc\VID2_0611.mp4 -vf "fps=2,crop=iw:ih*0.70:0:ih*0.30" E:\vnroad\frames_raw\VID2_0611\VID2_0611_%06d.png
 ```
 
 Tỷ lệ cắt phải **giống hệt AI box** (v3 §4). **Trình trích khung của LabelFlow không cắt ảnh**, không dùng cho ảnh train/val. Sau đó lọc mờ/sáng/trùng và chọn ảnh bằng script riêng (v3 §4, §5).
 
+**Chia tập theo video, trước khi gán**: mọi khung của một video vào **cùng một** thư mục `E:\vnroad\images\train\`, `val\` hoặc `test\` (v3 §3.3). Ảnh lẫn nguồn và kích thước (1920×1080, 984×541, RGBA…) đều được; script **không cắt, không resize**.
+
+**Kiểm tra cây ảnh trước khi import** (ảnh linked bị sửa sau khi import thì app báo _Linked image changed_):
+
+```
+python tools\kiem_tra_anh.py E:\vnroad\images --cau-hinh tools\du_an\vnroad\du_an.yaml
+python tools\kiem_tra_anh.py E:\vnroad\images --cau-hinh tools\du_an\vnroad\du_an.yaml --sua --ra E:\vnroad\images_v2
+python tools\kiem_tra_trung_lap.py E:\vnroad\images --cau-hinh tools\du_an\vnroad\du_an.yaml
+```
+
+`kiem_tra_anh` **chặn**: ảnh không nằm trong thư mục `train/ val/ test/`, tên trùng, cùng ảnh ở hai tập, ảnh hỏng; **cảnh báo**: đuôi viết hoa (`.PNG`), ảnh không phải RGB (vd. RGBA), tên lệch quy ước tiền tố. `--sua --ra <thư mục mới>` chép cả cây sang thư mục mới, chuyển RGB và đổi đuôi chữ thường (**không sửa tại chỗ**); dùng thư mục mới đó từ đây. `kiem_tra_trung_lap` tìm ảnh gần giống nhau nằm ở hai tập (khung liền kề của cùng cảnh).
+
 ### 1.6. Chia ảnh cho người gán
 
 - Vòng 1 khoảng 250 ảnh, tối đa 15 ảnh mỗi video gốc, chỉ ban ngày (v3 §5.1). Mỗi lớp được miễn có mặt trong **ít nhất 30 ảnh**; có **ít nhất 30 ảnh đường thoáng** (cách đánh dấu chưa chốt, v3 §13).
-- **Mỗi người một project, mỗi camera một project** (LabelFlow không cho hai người cùng ghi một project; Ignore template áp theo kích thước ảnh). Mỗi ảnh giao một người, **trừ** 5% gán đôi và 20 ảnh hiệu chuẩn (mục 8).
-- **Mỗi video một thư mục con**: LabelFlow lấy thư mục chứa ảnh làm nhóm chia tập.
+- **Mỗi người một project** (LabelFlow không cho hai người cùng ghi một project). Mỗi ảnh giao một người, **trừ** 5% gán đôi và 20 ảnh hiệu chuẩn (mục 8).
+- **Giữ thư mục tập** trong lô của từng người:
 
   ```
-  E:\vnroad\batches\batch_02_<tên>\
-    VID2_0611\VID2_0611_00011.0.png ...
-    VID5_0612\VID5_0612_00040.5.png ...
+  E:\vnroad\batches\lo02_an\
+    train\00011.png ...
+    val\val_00040.png ...
+    test\test_00003.png ...
   ```
 
-- Video tập **test** không đưa vào đây (v3 §3.3). Tập val gán như train.
+  Dùng `tools\chia_lo.py` để chia tự động (giữ thư mục tập, ghi `batches\giao_viec.csv`, không giao lại ảnh đã giao):
+
+  ```
+  python tools\chia_lo.py E:\vnroad\images --lo lo02 --nguoi an binh chi --ra E:\vnroad\batches --gan-doi 0.05 --cau-hinh tools\du_an\vnroad\du_an.yaml
+  ```
+
+- Ảnh tập **test** chỉ dùng để đánh giá (v3 §3.3): script ghi vào `test.lst` và nhắc không dùng để huấn luyện; `check_labels` chặn nếu ảnh test lọt vào `train.lst`.
 
 ---
 
@@ -119,22 +130,26 @@ Tỷ lệ cắt phải **giống hệt AI box** (v3 §4). **Trình trích khung 
 
 ### 2.1. Tạo project và bộ lớp
 
-1. Home → **Project profile: Road Encroachment**.
-2. Tên: `vong1_<camera>_<người gán>`.
-3. **Semantic classes → Custom list**, dán **đúng 11 dòng** (thứ tự = ID; app tự thêm `255 · Ignore / uncertain` làm Bỏ qua):
+1. Home → **Project profile: Road Encroachment** (có sẵn layer `cityscapes_semantic` và `road_extent`).
+2. Tên: `vong1_<lô>_<người gán>`.
+3. **Semantic classes → Custom list**, dán **đúng 11 dòng** in ra bởi lệnh dưới (thứ tự = ID; app tự thêm `255 · Ignore / uncertain` làm Bỏ qua):
+
+   ```
+   python tools\tao_du_an.py labelflow tools\du_an\vnroad\du_an.yaml
+   ```
 
    ```
    mat_duong #804080
-   via_he_le #f423e8
+   via_he_le #F423E8
    nha_tuong #464646
-   ket_cau_co_dinh #ffc000
-   xe_may_xe_dap #0000e6
-   o_to #00008e
-   xe_tai_xe_buyt #000046
-   xe_tho_so #5a5aff
-   nguoi #dc143c
-   dong_vat #ff8c00
-   khac #00ff00
+   ket_cau_co_dinh #FAAA1E
+   xe_may_xe_dap #0000E6
+   o_to #00008E
+   xe_tai_xe_buyt #003C64
+   xe_tho_so #770B20
+   nguoi #DC143C
+   dong_vat #00C8C8
+   khac #FFFF00
    ```
 
    | ID  | Tên                         | Lớp v3            | Trên box                     |
@@ -152,24 +167,28 @@ Tỷ lệ cắt phải **giống hệt AI box** (v3 §4). **Trình trích khung 
    | 10  | khac                        | Khác              | Trong lòng đường là nghi vấn |
    | 255 | Ignore / uncertain (có sẵn) | Bỏ qua            | Không tính loss              |
 
-   Tên phải **đúng chính tả như trên**: `convert_labelflow.py` dừng nếu sai tên, sai thứ tự hoặc có lớp thừa. **Không** thêm dòng `bo_qua`. Màu tùy ý nhưng cả nhóm dùng chung (trùng `tools/lop.yaml` để ảnh chồng nhãn cùng màu).
+   Tên phải **đúng chính tả như trên**: `convert_labelflow.py` dừng nếu sai tên, sai thứ tự hoặc có lớp thừa. **Không** thêm dòng `bo_qua`. ID 11 (`vat_tam_kiem_soat`) và 12 (`nen_phia_tren`) là **lớp dự trữ** trong `du_an.yaml`, **không** thêm vào app: gặp trong bản xuất là lỗi "lớp thừa". Màu theo bản 4 (trùng `du_an.yaml` để ảnh chồng nhãn cùng màu).
 
 4. **Create project** → chọn thư mục trống trên ổ cứng.
 
 Sau khi bắt đầu gán, **không xóa hay đổi thứ tự lớp** trong **Edit classes** (ID = vị trí). Đổi màu thì an toàn.
 
-**Project tạo theo hướng dẫn cũ** (có `11 · bo_qua`): Editor → **Edit classes** → _Semantic classes_ → dòng `11 bo_qua` → **Delete**. App chỉ cho xóa khi chưa ảnh nào dùng lớp này; nếu đã dùng thì để nguyên, `convert_labelflow.py` đổi 11 → 255.
+**Project tạo theo hướng dẫn cũ** (có `11 · bo_qua`): Editor → **Edit classes** → _Semantic classes_ → dòng `11 bo_qua` → **Delete**. Từ nhãn bản 4, script **không còn** tự đổi 11 → 255 (ID 11 đã dành cho lớp dự trữ), nên lớp này phải được xoá trước khi xuất.
 
 ### 2.2. Nhập ảnh
 
-**Import folder** → chọn `batch_02_<tên>` (để mặc định _linked_; bật **Copy into project** nếu muốn project mang theo ảnh khi chép sang máy khác). Mở một ảnh, xem ô **Dataset split group** ở panel phải: phải là đường dẫn kết thúc bằng tên video. Ảnh đã nhập sai nhóm: gõ tên video (ví dụ `VID2_0611`) vào ô đó. Tập thật vẫn do `videos.csv` quyết định khi chạy script.
+**Import folder** → chọn thư mục lô của mình, ví dụ `E:\vnroad\batches\lo02_an` (gồm các thư mục con `train\ val\ test\`).
 
-### 2.3. Ignore template (taplo, kính, mui xe của camera)
+- **Bắt buộc để mặc định _linked_. KHÔNG bật _Copy into project_**: chế độ này đổi tên ảnh thành `media/<sha256>.png`, script không biết tên và tập của ảnh và sẽ **chặn** ảnh đó.
+- **Không đổi tên, không di chuyển, không sửa ảnh sau khi đã import.** Tập của ảnh do tên thư mục cha lúc import quyết định (`--tap-theo-thu-muc`); ô **Dataset split group** và cách LabelFlow tự chia (ngẫu nhiên theo băm) **không** được dùng.
+- Cần chép project sang máy khác: chép **cả** thư mục ảnh, giữ nguyên đường dẫn (cùng ký tự ổ đĩa) hoặc dùng **Backup DB + masks**.
 
-1. Lấy một khung của camera, vẽ mặt nạ **trắng = Bỏ qua, đen = còn lại**, đúng kích thước ảnh (ví dụ 1920×1080), lưu PNG vào `E:\vnroad\ignore\cam_A.png`.
-2. Sau khi nạp nhãn sơ bộ (mục 3): thanh công cụ editor → **Ignore template** → chọn PNG → xác nhận số ảnh.
-3. Trước khi chuyển duyệt một lô: bấm **Ignore template** lần nữa (chỉ đổi những pixel bị tô đè lên vùng đó; ảnh đã duyệt không bị đụng).
-4. Ghi tên PNG vào cột `mat_na_bo_qua` của `videos.csv` cho mọi video của camera (hoặc chép thành `ignore\<video_id>.png`). `convert_labelflow.py --ignore-dir` dùng file này để đặt 255 cho **cả Road Extent**: Ignore template trong app chỉ đặt 255 cho semantic.
+### 2.3. Vùng Bỏ qua cố định (taplo, kính, mui xe của camera)
+
+Dự án này **không dùng Ignore template** của LabelFlow: template áp cho mọi ảnh cùng kích thước trong project, mà nhiều camera khác nhau có cùng kích thước ảnh. Thay vào đó:
+
+1. Trên từng ảnh, **tô tay** vùng taplo, kính, mui xe, phản chiếu, thanh giao diện trình phát bằng dòng `255 · Ignore / uncertain` (`P` thô, bước 5 ở mục 5).
+2. (Tuỳ chọn) Có mặt nạ cố định cho một nhóm ảnh: lưu PNG **trắng = Bỏ qua, đen = còn lại**, đúng kích thước ảnh, vào `E:\vnroad\ignore\`, tên `<thư mục chứa ảnh>.png` (hoặc `<video_id>.png` / cột `mat_na_bo_qua` khi chia tập bằng bảng CSV). `convert_labelflow.py --ignore-dir E:\vnroad\ignore` đặt 255 cho **mọi layer** (cả Road Extent) ở vùng đó.
 
 ### 2.4. Không dùng
 
@@ -182,12 +201,13 @@ Layer **Traffic exclusion**, **Suspected region**, **Candidate objects** (có s�
 ### 3.1. Vòng 1: Mask2Former Mapillary Vistas (máy có GPU)
 
 ```
-python tools\prelabel_mask2former.py --tu-kiem                   (kiểm tra bảng ánh xạ, không cần mô hình)
-python tools\prelabel_mask2former.py <ảnh> <ra> --xem-anh-xa     (đối chiếu v3 Phụ lục B, một lần)
-python tools\prelabel_mask2former.py <ảnh> <ra> --fp16
+set CH=--cau-hinh tools\du_an\vnroad\du_an.yaml
+python tools\prelabel_mask2former.py %CH% --tu-kiem                                (kiểm tra bảng ánh xạ, không cần mô hình)
+python tools\prelabel_mask2former.py <ảnh> <ra> %CH% --xem-anh-xa                  (đối chiếu v3 Phụ lục B, một lần)
+python tools\prelabel_mask2former.py E:\vnroad\batches\lo02_an E:\vnroad\prelabel\lo02 %CH% --de-quy --fp16 --bo-qua-da-co
 ```
 
-Cài thêm `torch transformers`. Kết quả: mỗi ảnh một PNG **trùng tên ảnh**, giá trị 0–10 và 255 (Ego Vehicle, Car Mount, Unlabeled). Lớp Vistas không có trong bảng → Khác. Script **chưa chạy với mô hình thật**: chạy thử 5 ảnh, mở xem trước khi chạy cả lô. Mô hình không có đảo giao thông, dải phân cách, nón; xe ba gác, xe đẩy dễ lẫn ô tô; Barrier gồm cả khối bê tông tạm: luôn sửa tay (v3 §8.3, Phụ lục B).
+Cài thêm `torch transformers`. Bảng ánh xạ Vistas → 11 lớp nằm trong `du_an.yaml` (`nhan_so_bo.mask2former`). `--de-quy` quét cả `train\ val\ test\`, ghi phẳng `<tên>.png` (dừng nếu trùng tên); `--bo-qua-da-co` chạy tiếp khi bị ngắt. Kết quả: mỗi ảnh một PNG **trùng tên ảnh**, giá trị 0–10 và 255 (Ego Vehicle, Car Mount, Unlabeled). Lớp Vistas không có trong bảng → Khác. Script **chưa chạy với mô hình thật**: chạy thử 5 ảnh, mở xem trước khi chạy cả lô. Mô hình không có đảo giao thông, dải phân cách, nón; xe ba gác, xe đẩy dễ lẫn ô tô; Barrier gồm cả khối bê tông tạm: luôn sửa tay (v3 §8.3, Phụ lục B).
 
 Nạp vào LabelFlow:
 
@@ -196,7 +216,7 @@ Nạp vào LabelFlow:
 3. Bảng ánh xạ: để nguyên (0→0 … 10→10, 255→255).
 4. **Merge with existing labels: chọn "Replace the layer"** (mặc định của app là _Fill only unlabeled pixels_). Ảnh đã duyệt không bị đè.
 5. **Import masks**, đọc báo cáo: số ảnh khớp, số file bị bỏ qua (thường do khác tên hoặc kích thước). Ảnh chuyển sang `in_progress`.
-6. Áp Ignore template (mục 2.3).
+6. Không áp Ignore template (mục 2.3): vùng Bỏ qua cố định tô tay khi gán.
 
 Road Extent vòng 1 vẽ tay.
 
@@ -258,7 +278,7 @@ Road Extent nạp vào là **mặt nạ tô**, không có đỉnh: sửa bằng 
 | 2   | **Cắt dị vật, xe, người bằng SAM, đè lên trên** | Semantic · `S`                   | Chọn lớp → **kéo khung** quanh vật → click trái thêm phần thiếu, click phải bỏ phần thừa → **Enter**. Không dùng Shift+Enter cho vật. Chi tiết ở 5.1                                                                                                            |
 | 3   | **Vẽ Road Extent**                              | Road Extent · `P`                | Bám **biên Mặt đường** ở đoạn nhìn thấy; đoạn bị xe, vật che: **nối thẳng** qua. Chi tiết ở 5.2                                                                                                                                                                 |
 | 4   | **Sửa mép**                                     | Semantic · `M`, lớp `2`          | Lề, rãnh, song chắn rác, bậc, dốc trước nhà, thảm nằm phẳng = Vỉa hè/lề, tô **sát tới mép Mặt đường** (không để dải trống). Chi tiết ở 5.3                                                                                                                      |
-| 5   | **Nền phía trên, Bỏ qua**                       | Semantic · `P` thô               | Trời, cây, cột = một đa giác `khac`; dãy nhà = một đa giác `nha_tuong` (đúng ở chân tường). Vùng phản chiếu, thanh giao diện trình phát (nếu camera chưa có Ignore template) = dòng `255 · Ignore / uncertain`. **Không** dùng Bỏ qua cho lòng đường gần camera |
+| 5   | **Nền phía trên, Bỏ qua**                       | Semantic · `P` thô               | Trời, cây, cột = một đa giác `khac`; dãy nhà = một đa giác `nha_tuong` (đúng ở chân tường). Taplo, kính, mui xe, vùng phản chiếu, thanh giao diện trình phát = dòng `255 · Ignore / uncertain` (tô tay, không dùng Ignore template). **Không** dùng Bỏ qua cho lòng đường gần camera |
 | 6   | **Tự kiểm tra**                                 | —                                | **Overlay opacity tối đa**, bấm `L` bật/tắt: trong lòng đường **không còn chỗ nào chưa có màu** (chỗ trống hiện ra ảnh gốc). Màu `khac` trong Road Extent chỉ được là dị vật thật. Cạnh Road Extent có đi qua đống vật sát mép không (phải bao vật vào trong)?  |
 | 7   | **Chuyển duyệt**                                | —                                | Chờ chữ **Saved** (nếu **Failed — retry**: bấm **Retry save**, chưa chuyển ảnh). `Ctrl+Enter`                                                                                                                                                                   |
 
@@ -328,7 +348,7 @@ Theo v3 §7.4.
    3. Chỗ chưa tô trong lòng đường (hiện ra ảnh gốc khi opacity tối đa)?
    4. Vùng mép: dải `khac` chạy dọc mép (rãnh, lề gán nhầm)? Khe trống giữa Mặt đường và Vỉa hè? Chân cột, đảo giao thông gán `khac`? Vũng nước, bóng cây gán `khac`?
    5. Hàng đã đổ xuống đường có bị gộp vào xe?
-4. Đạt → `Ctrl+Shift+Enter` (**Approve → next**). Ảnh đã duyệt bị khóa: nhãn sơ bộ và Ignore template nạp sau không đè lên.
+4. Đạt → `Ctrl+Shift+Enter` (**Approve → next**). Ảnh đã duyệt bị khóa: nhãn sơ bộ nạp sau không đè lên.
 5. Chưa đạt → **Review state** = `rejected`, ghi lý do vào **Notes**. Người gán lọc `rejected` để sửa rồi `Ctrl+Enter` lại.
 6. Lỗi lặp lại → bổ sung vào bảng ca khó (v3 §7.3), báo cả nhóm. **Tập val**: xem lại **toàn bộ** đa giác (v3 §9.4). Bảng lỗi hay gặp: v3 §10.2.
 
@@ -343,7 +363,7 @@ Theo v3 §7.4.
 3. Mỗi project xuất ra (mục 9), rồi so:
 
    ```
-   python tools\agreement.py E:\vnroad\labelflow_export\hieuchuan_chuan E:\vnroad\labelflow_export\hieuchuan_<tên> --min 0.95
+   python tools\agreement.py E:\vnroad\labelflow_export\hieuchuan_chuan E:\vnroad\labelflow_export\hieuchuan_<tên> --min 0.95 --cau-hinh tools\du_an\vnroad\du_an.yaml
    ```
 
    Ghép ảnh theo SHA-256, in tỷ lệ pixel trùng của Semantic (chỉ tính pixel **cả hai bên đều đã tô**, khác 255) và IoU của Road Extent. Đạt khi trùng **trên 95%** (v3 §10.1). Ảnh dưới ngưỡng: mở hai bản cạnh nhau, thống nhất quy tắc.
@@ -355,43 +375,54 @@ Cả nhóm gán 30 ảnh, **ghi thời gian mỗi ảnh**, gom ca tranh cãi b�
 ### 8.3. Gán đôi 5% và thảo luận ca khó
 
 - Giao 5% số ảnh mỗi lô cho hai người (ưu tiên lề đất, nút giao). Mỗi lô xong chạy `agreement.py`; mốc khoảng 96%. Nhóm lề đất thấp: thống nhất gán Bỏ qua cho dải chuyển tiếp mặt đường ↔ lề đất (v3 §10.1).
-- Khi gộp, `convert_labelflow.py` chỉ lấy **bản đầu tiên** của ảnh trùng tên theo thứ tự thư mục xuất trong lệnh, và ghi vào `convert_log.csv`. Đặt thư mục xuất của người duyệt lên trước.
+- Khi gộp, ảnh gán đôi (cùng tên, cùng ảnh, cùng tập ở hai bản xuất): `convert_labelflow.py` chỉ lấy **bản đầu tiên** theo thứ tự thư mục xuất trong lệnh, và ghi vào `convert_log.csv`. Đặt thư mục xuất của người duyệt lên trước. Cùng tên nhưng **khác ảnh**, hoặc cùng ảnh nhưng **khác tập**: script dừng, không ghi gì.
 - Thảo luận không cần server: cả nhóm dùng một thư mục đồng bộ (LAN, OneDrive…). Thanh công cụ → **Team discussion** → nhập tên → **Choose shared folder**. Ca khó: **Ask the team about this image** → viết câu hỏi → tùy chọn **Pin a spot**, **Share my current labels** → **Post question**. Người khác thấy badge "N new", trả lời, **Mark resolved**. Thảo luận không tự sửa nhãn.
 
 ---
 
 ## 9. Xuất và tạo bộ dữ liệu huấn luyện
 
-1. Xuất từ mỗi project (`Ctrl+E`, **Export dataset**): **Semantic + region PNGs**, **Approved images only**, **Train % = 100, Validation % = 0** → `E:\vnroad\labelflow_export\`. Mỗi lần xuất tạo thư mục `LabelFlow-export-<uuid>` mới. Chia tập do script làm theo `videos.csv` (LabelFlow chia ngẫu nhiên theo băm nhóm).
-2. Chạy, truyền **mọi** thư mục xuất của mọi người gán trong cùng một lệnh (thư mục `data\` được làm lại mỗi lần; ảnh không còn trong lần này bị xóa khỏi đó):
+1. Xuất từ mỗi project (`Ctrl+E`, **Export dataset**): **Semantic + region PNGs**, **Approved images only**, **Train % = 100, Validation % = 0** → `E:\vnroad\labelflow_export\`. Mỗi lần xuất tạo thư mục `LabelFlow-export-<uuid>` mới. Cách LabelFlow tự chia tập (ngẫu nhiên theo băm thư mục) **không** được dùng: script lấy tập từ thư mục cha của ảnh lúc import.
+2. Chạy, truyền **mọi** thư mục xuất của mọi người gán trong cùng một lệnh, ra **thư mục mới** cho mỗi lần gộp (`data_v1`, `data_v2`…):
 
    ```
-   python tools\convert_labelflow.py <xuất_1> <xuất_2> ... --out E:\vnroad\data --videos E:\vnroad\manifest\videos.csv --chi-duyet --ignore-dir E:\vnroad\ignore
-   python tools\check_labels.py E:\vnroad\data
-   python tools\overlay.py E:\vnroad\data --qc E:\vnroad\data\qc_report.csv --chi-loi
+   set CH=--cau-hinh tools\du_an\vnroad\du_an.yaml
+   python tools\convert_labelflow.py <xuất_1> <xuất_2> ... --out E:\vnroad\data_v3 %CH% --tap-theo-thu-muc --chi-duyet
+   python tools\check_labels.py E:\vnroad\data_v3
+   python tools\kiem_tra_trung_lap.py E:\vnroad\data_v3
+   python tools\overlay.py E:\vnroad\data_v3 --qc E:\vnroad\data_v3\qc_report.csv --chi-loi
    ```
 
-   Ba lệnh chạy song song nhiều tiến trình (mặc định tối đa 8, đổi bằng `-j`). Mỗi lệnh trả mã 1 nếu có lỗi chặn.
+   - `check_labels` và `overlay` đọc cấu hình đi kèm dữ liệu (`data_v3\du_an.yaml`, `plugin.py`), không cần `--cau-hinh`.
+   - `--out` đã có dữ liệu thì script dừng. Muốn ghi lại vào cùng thư mục: thêm `--ghi-de` (file của ảnh không còn trong lần này bị xoá và ghi vào `convert_log.csv`; dừng nếu xoá hơn 5% số ảnh cũ — thường do quên một thư mục xuất — trừ khi thêm `--cho-xoa-nhieu`).
+   - Nhóm còn chia tập bằng `videos.csv` (ảnh đặt tên `<video_id>_<giây>`): thay `--tap-theo-thu-muc` bằng `--videos E:\vnroad\manifest\videos.csv` (cột `video_id`, `tap`).
+   - Có mặt nạ cố định: thêm `--ignore-dir E:\vnroad\ignore` (mục 2.3).
+   - Các lệnh chạy song song nhiều tiến trình (mặc định tối đa 8, đổi bằng `-j`). Mỗi lệnh trả mã 1 nếu có lỗi chặn.
 
-3. Đọc `convert_log.csv` (ảnh bị bỏ, lỗi chặn) và `qc_report.csv` (mở bằng Excel; cột `muc`: `dat`, `canh_bao`, `chan`, `thong_ke`, `thong_ke_thieu`). Ảnh có cảnh báo: xem `data\overlay\` (khung trên: nhãn + cạnh đa giác; khung dưới: vùng 255 trong lòng đường tô **hồng đậm**).
-4. Ảnh `chan` hoặc `canh_bao`: người duyệt đổi về `rejected` kèm Notes, người gán sửa, duyệt lại, xuất lại, chạy lại bước 2.
+3. Đọc `convert_log.csv` (ảnh bị bỏ, chặn, cảnh báo, xoá) và `qc_report.csv` (mở bằng Excel; cột `muc`: `dat`, `canh_bao`, `chan`, `thong_ke`, `thong_ke_thieu`). Ảnh có cảnh báo: xem `data_v3\overlay\` (khung trên: nhãn + cạnh đa giác; khung dưới: vùng 255 trong lòng đường tô **hồng đậm**).
+4. Ảnh `chan` hoặc `canh_bao`: người duyệt đổi về `rejected` kèm Notes, người gán sửa, duyệt lại, xuất lại, chạy lại bước 2 ra thư mục mới.
 
-| Thông báo                                                                    | Mức      | Sửa trong LabelFlow                                                                                            |
-| ---------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
-| `bộ lớp semantic không khớp lop.yaml` (lớp thừa, sai tên, thiếu ID)          | Dừng     | Edit classes: đúng 11 lớp, đúng thứ tự (mục 2.1)                                                               |
-| `Rò rỉ giữa tập`                                                             | Dừng     | Sửa cột `tap` trong `videos.csv`: một video một tập                                                            |
-| `không tìm thấy video … trong videos.csv`                                    | Dừng     | Thêm video vào `videos.csv` hoặc sửa tên ảnh                                                                   |
-| `giá trị semantic lạ`, `road_extent không nhị phân`, `kích thước … khác ảnh` | Chặn     | Mở ảnh kiểm tra; nạp lại nhãn sơ bộ đúng                                                                       |
-| `có N vùng Road Extent (cần đúng 1)`                                         | Chặn     | Road Extent: một đa giác liền, xóa mảnh thừa                                                                   |
-| `không có pixel Mặt đường`                                                   | Chặn     | Kiểm tra ảnh (có thể hỏng, nên loại)                                                                           |
-| `Bỏ qua chiếm x% Road Extent …, vùng lớn nhất x,y,w,h=…`                     | Cảnh báo | Tô vật hoặc vùng trống ở tọa độ đó; vùng ở phía xa: tô tiếp Mặt đường hoặc kéo đỉnh trên của Road Extent xuống |
-| `chỉ x% Mặt đường nằm trong Road Extent`                                     | Cảnh báo | Đa giác hẹp, hoặc lề bị tô nhầm `mat_duong`                                                                    |
-| `lệch mép > 3 px ở x% số hàng …`                                             | Cảnh báo | Đặt lại đỉnh bám biên Mặt đường, thêm đỉnh ở đoạn cong                                                         |
-| `N hàng có khe chưa tô (255) giữa Mặt đường và Vỉa hè/Nhà`                   | Cảnh báo | Tô Vỉa hè/lề sát tới Mặt đường                                                                                 |
-| `dải Khác mảnh dọc mép …`                                                    | Cảnh báo | Rãnh, lề, đất đắp đang là `khac` → `via_he_le`                                                                 |
-| `(thong ke) <lớp>: có mặt trong N ảnh, dưới 30`                              | Thống kê | Bổ sung ảnh có lớp đó ở vòng sau                                                                               |
+| Thông báo                                                                     | Mức      | Sửa                                                                                                            |
+| ----------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `layer 'masks': lớp thừa ID …`, `ID … là '…', cần '…'`, `thiếu ID …`           | Dừng     | Edit classes: đúng 11 lớp, đúng thứ tự (mục 2.1); xoá lớp `bo_qua` cũ (ID 11)                                 |
+| `Rò rỉ: cùng ảnh (sha256 …) ở nhiều tập`                                      | Dừng     | Một ảnh chỉ nằm trong một thư mục tập; xoá bản thừa khỏi project và import lại                                |
+| `Trùng tên khác ảnh: '…'`                                                     | Dừng     | Tên ảnh phải duy nhất trên toàn bộ dữ liệu; đổi tên **trước khi import** (`kiem_tra_anh.py`)                  |
+| `ảnh nhập bằng "Copy into project"`                                           | Chặn     | Xoá ảnh khỏi project, import lại thư mục lô ở chế độ linked                                                    |
+| `không xác định được tập: không có thư mục [train, val, test] …`              | Chặn     | Ảnh phải nằm trong thư mục `train\`, `val\` hoặc `test\` lúc import                                            |
+| `tên gợi ý tập … nhưng ảnh nằm ở …`                                           | Cảnh báo | Kiểm tra ảnh có bị đặt nhầm thư mục tập không (tắt bằng `--bo-kiem-tien-to`)                                   |
+| `masks: giá trị lạ`, `road_extent không nhị phân`, `kích thước … khác ảnh`    | Chặn     | Mở ảnh kiểm tra; nạp lại nhãn sơ bộ đúng                                                                       |
+| `có N vùng road (cần đúng 1)`                                                 | Chặn     | Road Extent: một đa giác liền, xóa mảnh thừa                                                                   |
+| `không có pixel Mặt đường`                                                    | Chặn     | Kiểm tra ảnh (có thể hỏng, nên loại)                                                                           |
+| `Bỏ qua chiếm x% vùng road …, vùng lớn nhất x,y,w,h=…`                        | Cảnh báo | Tô vật hoặc vùng trống ở tọa độ đó; vùng ở phía xa: tô tiếp Mặt đường hoặc kéo đỉnh trên của Road Extent xuống |
+| `chỉ x% Mặt đường nằm trong vùng road`                                        | Cảnh báo | Đa giác hẹp, hoặc lề bị tô nhầm `mat_duong`                                                                    |
+| `lệch mép > 3 px ở x% số hàng …`                                              | Cảnh báo | Đặt lại đỉnh bám biên Mặt đường, thêm đỉnh ở đoạn cong                                                         |
+| `N hàng có khe chưa tô (255) giữa Mặt đường và Vỉa hè/Nhà`                    | Cảnh báo | Tô Vỉa hè/lề sát tới Mặt đường                                                                                 |
+| `dải Khác mảnh dọc mép …`                                                     | Cảnh báo | Rãnh, lề, đất đắp đang là `khac` → `via_he_le`                                                                 |
+| `Bỏ qua chiếm x% ảnh (masks)`                                                 | Cảnh báo | Ảnh tô quá ít (> 30% chưa tô): tô tiếp trời, cây, nhà                                                          |
+| `ảnh không phải RGB 8-bit`, `sha256 không khớp files.csv`, `nằm ở hai file .lst` | Chặn  | Thư mục dữ liệu bị sửa tay sau khi tạo: tạo lại bằng `convert_labelflow.py`                                    |
+| `(thong ke) <lớp>: có mặt trong N ảnh, dưới 30`; `có ở train … nhưng vắng hẳn ở val` | Thống kê / cảnh báo | Bổ sung ảnh có lớp đó ở vòng sau                                                        |
 
-Kết quả ở `E:\vnroad\data\`: `images\`, `masks\` (0–10, 255), `road\` (0/1, 255 = mặt nạ camera), `edge\` (1 nhìn thấy, 2 bị che, 3 không xác định), `list\train.lst`, `val.lst` (`test.lst` nếu có), `lop.yaml`, `convert_log.csv`, `qc_report.csv`. Mỗi dòng `.lst`: `images/X.png masks/X.png road/X.png`. Chi tiết: `tools/README.md`.
+Kết quả ở `E:\vnroad\data_v3\`: `images\` (RGB 8-bit, kích thước gốc), `masks\` (0–10, 255), `road\` (0/1, 255 = mặt nạ cố định), `edge\` (1 nhìn thấy, 2 bị che, 3 không xác định), `list\train.lst`, `val.lst`, `test.lst`, `du_an.yaml`, `plugin.py`, `files.csv` (sha256 từng file), `dataset_info.json` (nguồn, cách chia, số ảnh theo tập — bằng chứng model nào train trên dữ liệu nào), `convert_log.csv`, `qc_report.csv`. Mỗi dòng `.lst`: `images/X.png masks/X.png road/X.png`. Chi tiết: `tools/README.md`.
 
 ---
 
@@ -416,7 +447,7 @@ Video test **không** gán mặt nạ từng khung. Dùng một project riêng `
 7. Chạy:
 
    ```
-   python tools\test_events.py E:\vnroad\labelflow_export\test_events_<ngày> E:\vnroad\manifest\test_events.csv
+   python tools\du_an\vnroad\test_events.py E:\vnroad\labelflow_export\test_events_<ngày> E:\vnroad\manifest\test_events.csv
    ```
 
    Script điền `giay_ro_nhat`, `hop_bao` (x, y, w, h), `da_giac_long_duong` (đường dẫn mặt nạ Road Extent trong thư mục xuất: giữ thư mục này cùng bộ dữ liệu) và `muc_chiem` = bề rộng lớn nhất của phần vật nằm trong đa giác chia bề rộng đa giác cùng hàng. Số hộp khác số `obj_id` trong Notes → khung bị bỏ qua và in ra để sửa.
@@ -429,12 +460,12 @@ Quy tắc chấm điểm (v3 §9.3) làm trong code đánh giá, dùng hai file 
 
 LabelFlow dừng ở bước xuất. Phần huấn luyện làm trên server:
 
-1. **Dữ liệu vào**: `data\list\train.lst`, `val.lst`; mỗi dòng: ảnh, `masks` (0–10, 255 = bỏ qua), `road` (0/1, 255 = bỏ qua). Không dùng `test.lst` để huấn luyện.
+1. **Dữ liệu vào**: `data_vX\list\train.lst`, `val.lst`; mỗi dòng: ảnh, `masks` (0–10, 255 = bỏ qua), `road` (0/1, 255 = bỏ qua). Không dùng `test.lst` để huấn luyện. Ảnh có nhiều kích thước: loader resize/đệm khi huấn luyện (nhãn **nearest**, phần đệm = 255); `tools/` không resize hay cắt. Ghi tên thư mục `data_vX` (và `dataset_info.json`) cùng checkpoint.
 2. **Hai đầu ra, hai loss**: P (11 kênh) cross-entropy với `masks`, `ignore_index=255`; R với `road`, bỏ pixel 255. Loader đặt 255 cho dải 4 px hai bên cạnh đa giác (v3 §6.2) và giảm trọng số loss của R ở đoạn bị che (`edge` = 2).
 3. **Dán xe, người** (v3 §5.2): cắt xe, người từ các ảnh đã gán (theo `masks`), dán lên ảnh đường thoáng; nhãn R phía sau vật dán chính xác tuyệt đối.
 4. **Ảnh vào** là ảnh đã cắt phần trời giống box; resize ảnh song tuyến, nhãn **nearest**.
 5. **Chọn checkpoint** trên `val.lst`; đo sai số mép của R tách đoạn nhìn thấy / bị che theo `edge\` (v3 §9.4).
-6. **So 11 lớp với 7 lớp gộp** ở vòng 1: ánh xạ `gop7` trong `lop.yaml`, không gán lại (v3 §12.1).
+6. **So 11 lớp với 7 lớp gộp** ở vòng 1: ánh xạ `gop.gop7` trong `tools\du_an\vnroad\du_an.yaml`, không gán lại (v3 §12.1).
 7. **Vòng 2, 3** (400–600 ảnh): chọn ảnh theo v3 §12.2, nạp dự đoán theo mục 3.2, gán tiếp theo mục 5.
 
 ---
@@ -445,9 +476,10 @@ LabelFlow dừng ở bước xuất. Phần huấn luyện làm trên server:
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | Giao diện tiếng Anh                                               | Dùng tài liệu này                                                        |
 | Pixel chưa tô = 255, không có "khởi tạo bằng Khác"                | Quy ước chưa tô = Bỏ qua + cảnh báo "Bỏ qua trong lòng đường" (mục 0, 9) |
-| Ignore template áp theo kích thước ảnh, chỉ cho semantic          | Mỗi camera một project; `--ignore-dir` cho cả Road Extent (mục 2.3)      |
+| Ignore template áp theo kích thước ảnh, chỉ cho semantic          | Không dùng; tô tay 255; `--ignore-dir` nếu có mặt nạ cố định (mục 2.3)   |
 | Layer vùng chỉ 0/1, không có "đoạn Bỏ qua" trên đa giác           | Chưa chốt (v3 §13)                                                       |
-| LabelFlow chia tập theo thư mục ảnh, ngẫu nhiên theo băm          | `--videos videos.csv` (mục 9)                                            |
+| LabelFlow chia tập theo thư mục ảnh, ngẫu nhiên theo băm          | Ảnh chia sẵn vào `train\ val\ test\`; `--tap-theo-thu-muc` (mục 9)       |
+| Copy into project làm mất tên và thư mục gốc của ảnh              | Luôn import linked; script chặn ảnh copy (mục 2.2)                       |
 | Một project một người ghi                                         | Mỗi người một project; gộp bằng script                                   |
 | Không cắt phần trời khi trích khung; không có nhãn đoạn thời gian | FFmpeg (mục 1.5); bảng tính (mục 10)                                     |
 | AI assistance không chạy PIDNet-S hai đầu ra                      | Nạp dự đoán hàng loạt (mục 3.2)                                          |
@@ -475,18 +507,27 @@ LabelFlow dừng ở bước xuất. Phần huấn luyện làm trên server:
 ## Phụ lục B — Lệnh dùng thường xuyên (kỹ sư ML)
 
 ```
+set CH=--cau-hinh tools\du_an\vnroad\du_an.yaml
+
+:: Trước khi import: kiểm tra cây ảnh, sửa sang thư mục mới, chia lô
+python tools\kiem_tra_anh.py E:\vnroad\images %CH% [--sua --ra E:\vnroad\images_v2]
+python tools\kiem_tra_trung_lap.py E:\vnroad\images %CH%
+python tools\chia_lo.py E:\vnroad\images --lo lo02 --nguoi an binh --ra E:\vnroad\batches --gan-doi 0.05 %CH%
+python tools\tao_du_an.py labelflow tools\du_an\vnroad\du_an.yaml      :: 11 dòng cho Custom list
+
 :: Nhãn sơ bộ vòng 1 (máy GPU)
-python tools\prelabel_mask2former.py <ảnh> <ra> --xem-anh-xa
-python tools\prelabel_mask2former.py <ảnh> <ra> --fp16
+python tools\prelabel_mask2former.py <ảnh> <ra> %CH% --xem-anh-xa
+python tools\prelabel_mask2former.py E:\vnroad\batches\lo02_an E:\vnroad\prelabel\lo02 %CH% --de-quy --fp16 --bo-qua-da-co
 
 :: Độ đồng thuận (hiệu chuẩn, gán đôi)
-python tools\agreement.py <xuất_A> <xuất_B> --min 0.95
+python tools\agreement.py <xuất_A> <xuất_B> --min 0.95 %CH%
 
-:: Tạo bộ dữ liệu + kiểm tra + xem ảnh lỗi
-python tools\convert_labelflow.py <xuất_1> <xuất_2> ... --out E:\vnroad\data --videos E:\vnroad\manifest\videos.csv --chi-duyet --ignore-dir E:\vnroad\ignore
-python tools\check_labels.py E:\vnroad\data
-python tools\overlay.py E:\vnroad\data --qc E:\vnroad\data\qc_report.csv --chi-loi
+:: Tạo bộ dữ liệu (thư mục mới mỗi lần) + kiểm tra + xem ảnh lỗi
+python tools\convert_labelflow.py <xuất_1> <xuất_2> ... --out E:\vnroad\data_vX %CH% --tap-theo-thu-muc --chi-duyet
+python tools\check_labels.py E:\vnroad\data_vX
+python tools\kiem_tra_trung_lap.py E:\vnroad\data_vX
+python tools\overlay.py E:\vnroad\data_vX --qc E:\vnroad\data_vX\qc_report.csv --chi-loi
 
 :: Nhãn sự kiện video test
-python tools\test_events.py <xuất_test> E:\vnroad\manifest\test_events.csv
+python tools\du_an\vnroad\test_events.py <xuất_test> E:\vnroad\manifest\test_events.csv
 ```
