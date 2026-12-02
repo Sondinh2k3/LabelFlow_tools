@@ -23,7 +23,7 @@ from PIL import Image, ImageDraw, ImageFont
 import lf  # noqa: F401
 from lf import cau_hinh, chung, hinh_hoc
 
-PINK, GREY, VIEN = (255, 0, 200), (128, 128, 128), (0, 230, 255)
+PINK, GREY, VIEN = (255, 0, 200), (128, 128, 128), (255, 255, 255)   # viền vùng trắng (plugin vẽ đè màu riêng)
 
 
 def font(size):
