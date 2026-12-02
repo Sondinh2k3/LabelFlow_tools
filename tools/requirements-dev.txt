@@ -1,0 +1,3 @@
+# Chạy test: python -m pip install -r tools/requirements.txt -r tools/requirements-dev.txt
+#            python -m pytest tools/tests
+pytest>=8

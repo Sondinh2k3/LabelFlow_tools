@@ -1,0 +1,19 @@
+﻿anh,tap,muc,bo_qua_trong_long_duong,vung_bo_qua_lon_nhat_xywh,mat_duong_trong_long_duong,lech_mep_ty_le_hang,lech_mep_trung_vi_px,mep_co_khe_hang,dai_khac_ty_le_chieu_cao,so_vung_long_duong,chi_tiet
+VIDA_0611_00001.0.png,train,canh_bao,0.0258,"23,12,19,2",1.0000,0.0000,1.0,0,0.0000,1,"Bỏ qua chiếm 2.6% Road Extent (quên tô vật/khe hở?), vùng lớn nhất x,y,w,h=23,12,19,2"
+VIDA_0611_00002.0.png,train,canh_bao,0.1988,"22,28,20,12",1.0000,0.0000,1.0,0,0.0000,1,"Bỏ qua chiếm 19.9% Road Extent (quên tô vật/khe hở?), vùng lớn nhất x,y,w,h=22,28,20,12"
+VIDA_0611_00003.0.png,train,canh_bao,0.0214,"26,12,16,2",1.0000,0.0000,1.0,0,0.1111,1,"Bỏ qua chiếm 2.1% Road Extent (quên tô vật/khe hở?), vùng lớn nhất x,y,w,h=26,12,16,2"
+VIDA_0611_00006.0.png,train,canh_bao,0.0253,"23,12,18,2",1.0000,0.0000,1.0,17,0.0000,1,"Bỏ qua chiếm 2.5% Road Extent (quên tô vật/khe hở?), vùng lớn nhất x,y,w,h=23,12,18,2 | 17 hàng có khe chưa tô (255) giữa Mặt đường và Vỉa hè/Nhà: không đo được khớp mép, tô kín khe"
+VIDA_0611_00010.0.png,train,canh_bao,0.0253,"23,12,18,2",1.0000,0.0000,1.0,0,0.0000,1,"Bỏ qua chiếm 2.5% Road Extent (quên tô vật/khe hở?), vùng lớn nhất x,y,w,h=23,12,18,2"
+VIDB_0611_00001.0.png,val,canh_bao,0.0257,"23,12,19,2",1.0000,1.0000,5.5,0,0.0000,1,"Bỏ qua chiếm 2.6% Road Extent (quên tô vật/khe hở?), vùng lớn nhất x,y,w,h=23,12,19,2 | lệch mép > 3 px ở 100% số hàng có mép nhìn thấy (46 lượt đo, trung vị 5 px)"
+VIDB_0611_00002.0.png,val,chan,,,,,,,,2,có 2 vùng Road Extent (cần đúng 1)
+VIDB_0611_00003.0.png,val,chan,,,,,,,,1,không có pixel Mặt đường
+VIDC_0611_00001.0.png,test,canh_bao,0.0257,"23,12,19,2",1.0000,0.0000,1.0,0,0.0000,1,"Bỏ qua chiếm 2.6% Road Extent (quên tô vật/khe hở?), vùng lớn nhất x,y,w,h=23,12,19,2"
+(thong ke) 0 mat_duong,,thong_ke_thieu,,,,,,,,,"có mặt trong 7 ảnh, dưới 30: bổ sung ở vòng sau"
+(thong ke) 3 ket_cau_co_dinh,,thong_ke_thieu,,,,,,,,,"có mặt trong 0 ảnh, dưới 30: bổ sung ở vòng sau"
+(thong ke) 4 xe_may_xe_dap,,thong_ke_thieu,,,,,,,,,"có mặt trong 7 ảnh, dưới 30: bổ sung ở vòng sau"
+(thong ke) 5 o_to,,thong_ke_thieu,,,,,,,,,"có mặt trong 7 ảnh, dưới 30: bổ sung ở vòng sau"
+(thong ke) 6 xe_tai_xe_buyt,,thong_ke_thieu,,,,,,,,,"có mặt trong 0 ảnh, dưới 30: bổ sung ở vòng sau"
+(thong ke) 7 xe_tho_so,,thong_ke_thieu,,,,,,,,,"có mặt trong 0 ảnh, dưới 30: bổ sung ở vòng sau"
+(thong ke) 8 nguoi,,thong_ke_thieu,,,,,,,,,"có mặt trong 0 ảnh, dưới 30: bổ sung ở vòng sau"
+(thong ke) 9 dong_vat,,thong_ke_thieu,,,,,,,,,"có mặt trong 0 ảnh, dưới 30: bổ sung ở vòng sau"
+(thong ke) 10 khac,,thong_ke_thieu,,,,,,,,,"có mặt trong 1 ảnh, dưới 30: bổ sung ở vòng sau"

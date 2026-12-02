@@ -1,0 +1,13 @@
+﻿anh,tap,ket_qua,chi_tiet
+VIDA_0611_00005.0,,bo,trạng thái unlabeled
+VIDA_0611_00001.0,,bo,trùng tên với ảnh trong LabelFlow-export-aaaaaaaa-0000-4000-8000-000000000001; giữ bản đầu
+VIDA_0611_00001.0,train,ok,bám khung +156 px; cạnh bị che 0%
+VIDA_0611_00002.0,train,ok,bám khung +149 px; cạnh bị che 0%
+VIDA_0611_00003.0,train,ok,bám khung +158 px; cạnh bị che 5%
+VIDA_0611_00004.0,train,bo,chưa có mặt nạ semantic (toàn 255)
+VIDA_0611_00006.0,train,ok,bám khung +149 px; cạnh bị che 0%
+VIDB_0611_00001.0,val,ok,bám khung +158 px; cạnh bị che 19%
+VIDB_0611_00002.0,val,ok,bám khung +303 px; cạnh bị che 0%
+VIDB_0611_00003.0,val,ok,bám khung +143 px; cạnh bị che 97%
+VIDC_0611_00001.0,test,ok,bám khung +158 px; cạnh bị che 0%
+VIDA_0611_00010.0,train,ok,bám khung +143 px; cạnh bị che 0%
