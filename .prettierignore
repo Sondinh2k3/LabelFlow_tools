@@ -10,4 +10,5 @@ docs/master-plan.md
 test-results
 playwright-report
 releases
-tools/lop.yaml
+tools/du_an/**/du_an.yaml
+.pytest_cache

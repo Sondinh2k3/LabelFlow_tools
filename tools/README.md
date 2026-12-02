@@ -29,21 +29,21 @@ Mọi script nhận `--cau-hinh <du_an.yaml>`. Không truyền thì tìm `du_an.
 
 Mẫu có chú thích đầy đủ từng khoá: **[`du_an/mau/du_an.yaml`](du_an/mau/du_an.yaml)** (3 lớp + 1 vùng, không plugin). Gói thật: [`du_an/vnroad/du_an.yaml`](du_an/vnroad/du_an.yaml).
 
-| Khoá | Nội dung |
-| --- | --- |
-| `phien_ban_schema` | 1 |
-| `du_an` | `ma` (`[a-z0-9_]`, cũng là tiền tố plugin), `ten`, `phien_ban_nhan` (ghi vào `dataset_info.json`) |
-| `plugin` | `true` → nạp `plugin.py` cạnh file |
-| `bo_qua` | giá trị Bỏ qua chung (mặc định 255) |
-| `bo_lop.<tên>` | `lop: [{id, ma, ten, mau: "#RRGGBB", thuoc_tinh: {...}}]`, `du_tru: [...]` (ID giữ chỗ, gặp trong bản xuất là lỗi) |
-| `layer[]` | thứ tự = cột `.lst`. Chung: `ten` (thư mục ra), `kieu` (`semantic` \| `vung`), `labelflow` (id layer trong `classes.json`), `bat_buoc`. Semantic: `bo_lop`, `chua_to` (`bo_qua` \| ma), `doi_id` ({exportId: ma \| bo_qua}). Vùng: `bam_khung_px`, `so_vung` |
-| `chia_tap` | `tap`, `cach` (`thu_muc` \| `bang_csv` \| `labelflow`), `tap_chi_danh_gia`, `tien_to`, `bang_csv` (`cot_nhom`, `cot_tap`, `nhom_tu_ten`) |
-| `anh` | `dau_ra`: `rgb8` (mặc định) \| `giu_nguyen` |
-| `kiem_tra[]` | `{ten, <tham số>, muc}` — lõi hoặc `<ma>.<tên>` của plugin |
-| `dau_ra_phu[]` | `{ten: <ma>.<tên>, thu_muc, <tham số>}` — do plugin tính, không vào `.lst` |
-| `gop.<tên>` | `{bo_lop, ten: [...], anh_xa: {ma: chỉ số}}` — bộ lớp gộp cho thí nghiệm |
-| `overlay` | `to_bo_qua_trong: <layer vùng>` |
-| `nhan_so_bo.mask2former` | `model`, `bo_lop`, `mac_dinh`, `anh_xa: {ma \| bo_qua: [tên lớp nguồn; '*' cuối = tiền tố]}` |
+| Khoá                     | Nội dung                                                                                                                                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `phien_ban_schema`       | 1                                                                                                                                                                                                                                                            |
+| `du_an`                  | `ma` (`[a-z0-9_]`, cũng là tiền tố plugin), `ten`, `phien_ban_nhan` (ghi vào `dataset_info.json`)                                                                                                                                                            |
+| `plugin`                 | `true` → nạp `plugin.py` cạnh file                                                                                                                                                                                                                           |
+| `bo_qua`                 | giá trị Bỏ qua chung (mặc định 255)                                                                                                                                                                                                                          |
+| `bo_lop.<tên>`           | `lop: [{id, ma, ten, mau: "#RRGGBB", thuoc_tinh: {...}}]`, `du_tru: [...]` (ID giữ chỗ, gặp trong bản xuất là lỗi)                                                                                                                                           |
+| `layer[]`                | thứ tự = cột `.lst`. Chung: `ten` (thư mục ra), `kieu` (`semantic` \| `vung`), `labelflow` (id layer trong `classes.json`), `bat_buoc`. Semantic: `bo_lop`, `chua_to` (`bo_qua` \| ma), `doi_id` ({exportId: ma \| bo_qua}). Vùng: `bam_khung_px`, `so_vung` |
+| `chia_tap`               | `tap`, `cach` (`thu_muc` \| `bang_csv` \| `labelflow`), `tap_chi_danh_gia`, `tien_to`, `bang_csv` (`cot_nhom`, `cot_tap`, `nhom_tu_ten`)                                                                                                                     |
+| `anh`                    | `dau_ra`: `rgb8` (mặc định) \| `giu_nguyen`                                                                                                                                                                                                                  |
+| `kiem_tra[]`             | `{ten, <tham số>, muc}` — lõi hoặc `<ma>.<tên>` của plugin                                                                                                                                                                                                   |
+| `dau_ra_phu[]`           | `{ten: <ma>.<tên>, thu_muc, <tham số>}` — do plugin tính, không vào `.lst`                                                                                                                                                                                   |
+| `gop.<tên>`              | `{bo_lop, ten: [...], anh_xa: {ma: chỉ số}}` — bộ lớp gộp cho thí nghiệm                                                                                                                                                                                     |
+| `overlay`                | `to_bo_qua_trong: <layer vùng>`                                                                                                                                                                                                                              |
+| `nhan_so_bo.mask2former` | `model`, `bo_lop`, `mac_dinh`, `anh_xa: {ma \| bo_qua: [tên lớp nguồn; '*' cuối = tiền tố]}`                                                                                                                                                                 |
 
 Tham chiếu lớp **luôn bằng `ma`**, bộ nạp đổi sang `id`. Bộ nạp báo **mọi** lỗi cùng lúc: ID/ma trùng hoặc sai định dạng, ID trùng `bo_qua` hoặc trùng giữa `lop` và `du_tru`, màu sai, tham chiếu `ma`/`bo_lop`/`layer` không tồn tại, `kieu` lạ, tên kiểm tra/đầu ra phụ chưa đăng ký, `tap` rỗng/trùng, tham số không khai báo (gõ sai). Kiểm tra nhanh: `python tools/tao_du_an.py kiem <du_an.yaml>`.
 
@@ -73,19 +73,19 @@ Hai yêu cầu bắt buộc với người gán: **import ở chế độ linked
 
 ## Các script
 
-| Script | Việc |
-| --- | --- |
-| `convert_labelflow.py` | Bản xuất LabelFlow → `data_vX/` (xem dưới). Chọn cách chia tập: `--tap-theo-thu-muc` \| `--bang-csv <csv>` (bí danh `--videos`) \| `--tap-theo-labelflow`; không chọn và cấu hình không có `chia_tap.cach` thì dừng. `--chi-duyet`, `--ignore-dir`, `--ghi-de`, `--cho-xoa-nhieu`, `--bo-kiem-tien-to`, `-j` |
-| `check_labels.py` | Kiểm tra `data_vX/` → `qc_report.csv` (mã thoát 1 nếu có lỗi chặn) |
-| `overlay.py` | Ảnh chồng nhãn để duyệt nhanh (màu theo bộ lớp của layer semantic đầu tiên, viền layer vùng, Bỏ qua trong vùng tô hồng) |
-| `agreement.py` | Độ trùng khớp giữa hai người gán: semantic = tỷ lệ pixel trùng trên pixel cả hai đã tô; vùng = IoU. Ghép ảnh theo `sourceSha256` |
-| `kiem_tra_anh.py` | Chạy **trước khi import**: chặn ảnh ngoài thư mục tập, tên trùng, cùng ảnh ở hai tập, ảnh hỏng; cảnh báo đuôi hoa, không phải RGB, lệch tiền tố; thống kê. `--sua --ra <mới>` chép cả cây, chuyển RGB, đổi đuôi chữ thường (không sửa tại chỗ) |
-| `kiem_tra_trung_lap.py` | dHash 64 bit, so mọi cặp tập khác nhau → `trung_lap.csv` (Hamming ≤ `--nguong`, mặc định 6). `--chan` → mã thoát 1. Đầu vào `data_vX/` hoặc thư mục gốc có các thư mục tập |
-| `chia_lo.py` | Chia ảnh cho người gán: `batches/<lo>_<nguoi>/<tap>/<tên gốc>`, `giao_viec.csv`, `--gan-doi`, `--chon`, `--hat-giong`; không giao lại ảnh đã giao |
-| `prelabel_mask2former.py` | Nhãn sơ bộ Mask2Former ngoài app, bảng ánh xạ trong `nhan_so_bo.mask2former`. `--tu-kiem`, `--xem-anh-xa`, `--de-quy`, `--bo-qua-da-co` |
-| `tao_du_an.py` | `moi <ma> [--ra]` chép `du_an/mau/`; `kiem <yaml>` kiểm tra và tóm tắt; `labelflow <yaml>` in Custom list (`ma #mau` theo thứ tự ID) và layer cần có |
-| `lf/` | Lõi (không chạy trực tiếp): `cau_hinh`, `layer`, `kiem_tra`, `chia_tap`, `xuat`, `du_lieu`, `hinh_hoc`, `chung` |
-| `du_an/vnroad/test_events.py` | (VNRoad) điền `hop_bao`, `muc_chiem`… cho `test_events.csv` của video test |
+| Script                        | Việc                                                                                                                                                                                                                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `convert_labelflow.py`        | Bản xuất LabelFlow → `data_vX/` (xem dưới). Chọn cách chia tập: `--tap-theo-thu-muc` \| `--bang-csv <csv>` (bí danh `--videos`) \| `--tap-theo-labelflow`; không chọn và cấu hình không có `chia_tap.cach` thì dừng. `--chi-duyet`, `--ignore-dir`, `--ghi-de`, `--cho-xoa-nhieu`, `--bo-kiem-tien-to`, `-j` |
+| `check_labels.py`             | Kiểm tra `data_vX/` → `qc_report.csv` (mã thoát 1 nếu có lỗi chặn)                                                                                                                                                                                                                                           |
+| `overlay.py`                  | Ảnh chồng nhãn để duyệt nhanh (màu theo bộ lớp của layer semantic đầu tiên, viền layer vùng, Bỏ qua trong vùng tô hồng)                                                                                                                                                                                      |
+| `agreement.py`                | Độ trùng khớp giữa hai người gán: semantic = tỷ lệ pixel trùng trên pixel cả hai đã tô; vùng = IoU. Ghép ảnh theo `sourceSha256`                                                                                                                                                                             |
+| `kiem_tra_anh.py`             | Chạy **trước khi import**: chặn ảnh ngoài thư mục tập, tên trùng, cùng ảnh ở hai tập, ảnh hỏng; cảnh báo đuôi hoa, không phải RGB, lệch tiền tố; thống kê. `--sua --ra <mới>` chép cả cây, chuyển RGB, đổi đuôi chữ thường (không sửa tại chỗ)                                                               |
+| `kiem_tra_trung_lap.py`       | dHash 64 bit, so mọi cặp tập khác nhau → `trung_lap.csv` (Hamming ≤ `--nguong`, mặc định 6). `--chan` → mã thoát 1. Đầu vào `data_vX/` hoặc thư mục gốc có các thư mục tập                                                                                                                                   |
+| `chia_lo.py`                  | Chia ảnh cho người gán: `batches/<lo>_<nguoi>/<tap>/<tên gốc>`, `giao_viec.csv`, `--gan-doi`, `--chon`, `--hat-giong`; không giao lại ảnh đã giao                                                                                                                                                            |
+| `prelabel_mask2former.py`     | Nhãn sơ bộ Mask2Former ngoài app, bảng ánh xạ trong `nhan_so_bo.mask2former`. `--tu-kiem`, `--xem-anh-xa`, `--de-quy`, `--bo-qua-da-co`                                                                                                                                                                      |
+| `tao_du_an.py`                | `moi <ma> [--ra]` chép `du_an/mau/`; `kiem <yaml>` kiểm tra và tóm tắt; `labelflow <yaml>` in Custom list (`ma #mau` theo thứ tự ID) và layer cần có                                                                                                                                                         |
+| `lf/`                         | Lõi (không chạy trực tiếp): `cau_hinh`, `layer`, `kiem_tra`, `chia_tap`, `xuat`, `du_lieu`, `hinh_hoc`, `chung`                                                                                                                                                                                              |
+| `du_an/vnroad/test_events.py` | (VNRoad) điền `hop_bao`, `muc_chiem`… cho `test_events.csv` của video test                                                                                                                                                                                                                                   |
 
 Các script nặng chạy song song khi có từ 8 ảnh (`-j`, mặc định tối đa 8; `-j 1` chạy tuần tự).
 
@@ -133,13 +133,13 @@ VNRoad: `images/ masks/ road/ edge/`, `.lst` 3 cột `images masks road` — gi�
 
 **Khai báo trong `kiem_tra`** (lõi):
 
-| Tên | Tham số | Mặc định `muc` | Cột `qc_report` |
-| --- | --- | --- | --- |
-| `ty_le_bo_qua` | `layer`, `nguong` | canh_bao | `ty_le_bo_qua_<layer>` |
-| `lop_bat_buoc` | `layer`, `lop: [ma…]` | chan | — |
-| `bo_qua_trong_vung` | `layer`, `vung`, `nguong`, `bo_vien_px` (0) | canh_bao | `bo_qua_trong_<vung>`, `bo_qua_lon_nhat_trong_<vung>_xywh` |
-| `lop_trong_vung` | `layer`, `vung`, `lop: ma`, `nguong` | canh_bao | `<ma>_trong_<vung>` |
-| `so_anh_moi_lop` | `layer`, `lop: [ma…] \| {thuoc_tinh: tên}`, `them`, `toi_thieu` (30) | thong_ke | dòng `(thong ke) <id> <ma>`: tổng, từng tập; cảnh báo lớp có ở tập đầu (train) nhưng vắng hẳn ở tập thứ hai (val) |
+| Tên                 | Tham số                                                              | Mặc định `muc` | Cột `qc_report`                                                                                                   |
+| ------------------- | -------------------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `ty_le_bo_qua`      | `layer`, `nguong`                                                    | canh_bao       | `ty_le_bo_qua_<layer>`                                                                                            |
+| `lop_bat_buoc`      | `layer`, `lop: [ma…]`                                                | chan           | —                                                                                                                 |
+| `bo_qua_trong_vung` | `layer`, `vung`, `nguong`, `bo_vien_px` (0)                          | canh_bao       | `bo_qua_trong_<vung>`, `bo_qua_lon_nhat_trong_<vung>_xywh`                                                        |
+| `lop_trong_vung`    | `layer`, `vung`, `lop: ma`, `nguong`                                 | canh_bao       | `<ma>_trong_<vung>`                                                                                               |
+| `so_anh_moi_lop`    | `layer`, `lop: [ma…] \| {thuoc_tinh: tên}`, `them`, `toi_thieu` (30) | thong_ke       | dòng `(thong ke) <id> <ma>`: tổng, từng tập; cảnh báo lớp có ở tập đầu (train) nhưng vắng hẳn ở tập thứ hai (val) |
 
 Ảnh có lỗi chặn (kiểm tra luôn chạy, hoặc kiểm tra khai báo `muc: chan`) thì không chạy các kiểm tra còn lại. Plugin VNRoad thêm `vnroad.khop_mep`, `vnroad.khe_mep`, `vnroad.dai_khac` (cột `lech_mep_ty_le_hang`, `lech_mep_trung_vi_px`, `mep_co_khe_hang`, `dai_khac_ty_le_chieu_cao`) và đầu ra phụ `vnroad.edge` (`edge/`: 1 cạnh nhìn thấy, 2 bị che, 3 không xác định).
 
