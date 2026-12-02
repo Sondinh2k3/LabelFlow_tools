@@ -1,0 +1,88 @@
+# du_an.yaml — MẪU gói dự án cho tools/ (3 lớp semantic + 1 layer vùng, không plugin).
+#
+# Tạo dự án mới:  python tools/tao_du_an.py moi <ma> [--ra <thư mục>]   (chép file này)
+# Kiểm tra:       python tools/tao_du_an.py kiem <du_an.yaml>
+# Lớp cho app:    python tools/tao_du_an.py labelflow <du_an.yaml>      (dán vào Custom list của LabelFlow)
+#
+# Quy tắc chung:
+#   - Tham chiếu lớp ở mọi chỗ bằng `ma`, KHÔNG bằng `id`. Bộ nạp đổi ma -> id và báo lỗi nếu ma không có.
+#   - Bộ nạp báo MỌI lỗi cùng lúc: ID/ma trùng, màu sai, tham chiếu không tồn tại, tham số gõ sai...
+#   - Mọi script nhận --cau-hinh <file này>; không truyền thì tìm du_an.yaml trong thư mục hiện tại,
+#     rồi trong thư mục dữ liệu đầu vào.
+
+phien_ban_schema: 1               # phiên bản định dạng file này (lõi kiểm tra; hiện là 1)
+
+du_an:
+  ma: mau                         # [a-z0-9_]; cũng là tiền tố tên kiểm tra của plugin (<ma>.<tên>)
+  ten: "Dự án mẫu"
+  phien_ban_nhan: 1               # tăng khi đổi bộ lớp hoặc quy tắc gán; ghi vào dataset_info.json
+
+plugin: false                     # true -> nạp plugin.py nằm cạnh file này (kiểm tra/đầu ra riêng)
+bo_qua: 255                       # giá trị Bỏ qua chung cho mọi layer (không tính loss)
+
+bo_lop:                           # một hoặc nhiều bộ lớp semantic, đặt tên tự do
+  chinh:
+    lop:                          # id = giá trị pixel đầu ra; LabelFlow đánh ID 0..n-1 theo thứ tự Custom list,
+                                  # nên id nên liên tục từ 0 và đúng thứ tự
+      - {id: 0, ma: nen,       ten: "Nền",       mau: "#804080", thuoc_tinh: {quan_trong: false}}
+      - {id: 1, ma: doi_tuong, ten: "Đối tượng", mau: "#DC143C", thuoc_tinh: {quan_trong: true}}
+      - {id: 2, ma: khac,      ten: "Khác",      mau: "#FFFF00", thuoc_tinh: {quan_trong: false}}
+    du_tru: []                    # giữ chỗ ID chưa dùng: gặp trong bản xuất -> lỗi "lớp thừa"
+                                  # ví dụ: - {id: 3, ma: lop_sau_nay, ten: "...", mau: "#A0522D"}
+
+layer:                            # thứ tự = thứ tự cột trong list/<tap>.lst (sau cột images)
+  - ten: masks                    # tên thư mục đầu ra (data_vX/masks/<ten>.png)
+    kieu: semantic                # semantic | vung   (doi_tuong: dự kiến, chưa hỗ trợ)
+    labelflow: cityscapes_semantic  # id layer trong classes.json / masks/<id>/ của bản xuất
+    bo_lop: chinh
+    chua_to: bo_qua               # pixel chưa tô (LabelFlow xuất 255) -> bo_qua | ma lớp
+    doi_id: {}                    # exportId lạ -> ma lớp | bo_qua (vd. {11: bo_qua}); mặc định rỗng
+    bat_buoc: true                # ảnh chưa có layer này (toàn 255) -> bỏ ảnh, ghi log
+  - ten: vung
+    kieu: vung                    # nhị phân 0/1 (+ bo_qua khi áp --ignore-dir)
+    labelflow: road_extent        # layer vùng có trong profile LabelFlow
+    bam_khung_px: 0               # > 0: vùng dừng cách khung ảnh <= N px được kéo ra sát khung; 0 = tắt
+    so_vung: null                 # số vùng liền bắt buộc (chặn nếu khác); null = không kiểm
+    bat_buoc: false               # true: ảnh không có pixel vùng nào -> bỏ ảnh
+
+chia_tap:
+  tap: [train, val, test]         # tên tập hợp lệ = tên thư mục chứa ảnh lúc import
+  cach: thu_muc                   # thu_muc | bang_csv | labelflow  (tham số dòng lệnh ghi đè được)
+                                  #   thu_muc:   tập = thư mục cha gần nhất của ảnh gốc có tên thuộc `tap`
+                                  #   bang_csv:  tập theo bảng CSV (--bang-csv), nhóm suy từ tên ảnh
+                                  #   labelflow: dùng split của LabelFlow (chia NGẪU NHIÊN theo băm nhóm)
+  tap_chi_danh_gia: [test]        # chỉ dùng để đánh giá; check_labels chặn nếu nằm trong train.lst
+  tien_to: {}                     # tuỳ chọn, chỉ để cảnh báo: tiền tố tên ảnh -> tập, vd.
+                                  #   {val_: val, test_: test, _khac: train}   (_khac = tên không khớp tiền tố nào)
+  bang_csv:                       # chỉ dùng khi cach = bang_csv
+    cot_nhom: video_id            # cột nhóm (vd. video) trong CSV
+    cot_tap: tap                  # cột tập
+    nhom_tu_ten: tach_cuoi        # tach_cuoi: phần trước '_' cuối | {regex: "(?P<nhom>...)_\\d+"}
+
+anh:
+  dau_ra: rgb8                    # rgb8: ảnh ra luôn RGB 8-bit 3 kênh (RGBA, xám... được chuyển) | giu_nguyen
+
+kiem_tra:                         # check_labels.py; tên có '.' = của plugin (<ma>.<tên>)
+  # Kiểm tra lõi: ty_le_bo_qua, lop_bat_buoc, bo_qua_trong_vung, lop_trong_vung, so_anh_moi_lop.
+  # muc: chan | canh_bao | thong_ke (thay mức mặc định của kiểm tra).
+  - {ten: ty_le_bo_qua, layer: masks, nguong: 0.30, muc: canh_bao}        # Bỏ qua > 30% ảnh
+  - {ten: lop_bat_buoc, layer: masks, lop: [nen], muc: chan}              # ảnh phải có lớp nen
+  - {ten: bo_qua_trong_vung, layer: masks, vung: vung, nguong: 0.05, bo_vien_px: 0, muc: canh_bao}
+  - {ten: lop_trong_vung, layer: masks, vung: vung, lop: doi_tuong, nguong: 0.50, muc: canh_bao}
+  - {ten: so_anh_moi_lop, layer: masks, lop: {thuoc_tinh: quan_trong}, them: [khac], toi_thieu: 10}
+
+dau_ra_phu: []                    # đầu ra sinh thêm do plugin tính (không vào .lst), vd.
+                                  #   - {ten: <ma>.<tên>, thu_muc: <thư mục>, <tham số>...}
+
+gop: {}                           # bộ lớp gộp có tên, cho thí nghiệm, vd.
+                                  #   hai_lop: {bo_lop: chinh, ten: [nen, vat], anh_xa: {nen: 0, doi_tuong: 1, khac: 1}}
+
+overlay:
+  to_bo_qua_trong: vung           # overlay.py tô đậm vùng Bỏ qua nằm trong layer vùng này (null = tắt)
+
+nhan_so_bo: {}                    # prelabel_mask2former.py, vd.
+                                  #   mask2former:
+                                  #     model: facebook/mask2former-swin-large-mapillary-vistas-semantic
+                                  #     bo_lop: chinh
+                                  #     mac_dinh: khac                # lớp nguồn không có trong bảng
+                                  #     anh_xa: {doi_tuong: [car, person], bo_qua: [ego vehicle]}

@@ -1,0 +1,102 @@
+# du_an.yaml — dự án VNRoad: dị vật / lấn chiếm lòng đường (Hướng dẫn v3 bản 3.1).
+# Dịch từ tools/lop.yaml cũ (phiên bản 3). Schema có chú thích đầy đủ: tools/du_an/mau/du_an.yaml.
+phien_ban_schema: 1
+du_an:
+  ma: vnroad
+  ten: "Lấn chiếm lòng đường"
+  phien_ban_nhan: 4             # bản 4: màu mới, thêm lớp dự trữ 11-12, bỏ doi_id {11: 255}
+plugin: true                    # plugin.py: khớp mép, khe mép, dải Khác, edge/
+bo_qua: 255
+
+bo_lop:
+  chinh:
+    # mien: nhóm được miễn (box cộng xác suất các lớp này)
+    lop:
+      - {id: 0,  ma: mat_duong,       ten: "Mặt đường",         mau: "#804080", thuoc_tinh: {mien: true}}
+      - {id: 1,  ma: via_he_le,       ten: "Vỉa hè / lề",       mau: "#F423E8", thuoc_tinh: {mien: false}}
+      - {id: 2,  ma: nha_tuong,       ten: "Nhà / tường",       mau: "#464646", thuoc_tinh: {mien: false}}
+      - {id: 3,  ma: ket_cau_co_dinh, ten: "Kết cấu cố định",   mau: "#FAAA1E", thuoc_tinh: {mien: true}}
+      - {id: 4,  ma: xe_may_xe_dap,   ten: "Xe máy, xe đạp",    mau: "#0000E6", thuoc_tinh: {mien: true}}
+      - {id: 5,  ma: o_to,            ten: "Ô tô",              mau: "#00008E", thuoc_tinh: {mien: true}}
+      - {id: 6,  ma: xe_tai_xe_buyt,  ten: "Xe tải, xe buýt",   mau: "#003C64", thuoc_tinh: {mien: true}}
+      - {id: 7,  ma: xe_tho_so,       ten: "Xe thô sơ, ba gác", mau: "#770B20", thuoc_tinh: {mien: true}}
+      - {id: 8,  ma: nguoi,           ten: "Người",             mau: "#DC143C", thuoc_tinh: {mien: true}}
+      - {id: 9,  ma: dong_vat,        ten: "Động vật",          mau: "#00C8C8", thuoc_tinh: {mien: true}}
+      - {id: 10, ma: khac,            ten: "Khác",              mau: "#FFFF00", thuoc_tinh: {mien: false}}
+    du_tru:                     # giữ chỗ ID, chưa dùng: gặp trong bản xuất -> lỗi "lớp thừa"
+      - {id: 11, ma: vat_tam_kiem_soat, ten: "Vật tạm có kiểm soát", mau: "#A0522D"}
+      - {id: 12, ma: nen_phia_tren,     ten: "Nền phía trên",        mau: "#6B8E23"}
+
+layer:                          # thứ tự = cột trong .lst: images masks road
+  - ten: masks                  # file 2: 0-10 và 255
+    kieu: semantic
+    labelflow: cityscapes_semantic
+    bo_lop: chinh
+    chua_to: bo_qua             # pixel chưa tô (LabelFlow xuất 255) = Bỏ qua. Quy ước cũ: khac
+    doi_id: {}
+    bat_buoc: true
+  - ten: road                   # file 1: 1 trong Road Extent, 0 ngoài, 255 mặt nạ camera (--ignore-dir)
+    kieu: vung
+    labelflow: road_extent
+    bam_khung_px: 8             # vùng dừng cách khung <= 8 px được kéo ra sát khung (thực tế hở 1-7 px)
+    so_vung: 1
+    bat_buoc: true
+
+chia_tap:
+  tap: [train, val, test]
+  cach: thu_muc                 # batches/<lo>/{train,val,test}/<ảnh>
+  tap_chi_danh_gia: [test]
+  tien_to:
+    val_: val
+    test_: test
+    _khac: train
+  bang_csv:                     # khi chạy với --bang-csv / --videos videos.csv
+    cot_nhom: video_id
+    cot_tap: tap
+    nhom_tu_ten: tach_cuoi      # VID4_0611_00232.0 -> VID4_0611
+
+anh:
+  dau_ra: rgb8
+
+kiem_tra:                       # Hướng dẫn v3 §10.3
+  - {ten: ty_le_bo_qua, layer: masks, nguong: 0.30, muc: canh_bao}
+  - {ten: lop_bat_buoc, layer: masks, lop: [mat_duong], muc: chan}
+  - {ten: bo_qua_trong_vung, layer: masks, vung: road, nguong: 0.01, bo_vien_px: 8, muc: canh_bao}
+  - {ten: lop_trong_vung, layer: masks, vung: road, lop: mat_duong, nguong: 0.95, muc: canh_bao}
+  - {ten: vnroad.khop_mep, lech_px: 3, ty_le_hang: 0.10}
+  - {ten: vnroad.khe_mep, ty_le_hang: 0.10}
+  - {ten: vnroad.dai_khac, chieu_dai: 0.3333, be_rong: 0.05}
+  - {ten: so_anh_moi_lop, layer: masks, lop: {thuoc_tinh: mien}, them: [khac], toi_thieu: 30}
+
+dau_ra_phu:                     # edge/: 1 cạnh nhìn thấy, 2 bị che, 3 không xác định (không vào .lst)
+  - {ten: vnroad.edge, thu_muc: edge, ban_kinh: 4,
+     lop_che: [xe_may_xe_dap, o_to, xe_tai_xe_buyt, xe_tho_so, nguoi, dong_vat, khac]}
+
+gop:                            # 11 -> 7 lớp (bản so sánh vòng 1, Hướng dẫn v3 §12.1); 255 giữ 255
+  gop7:
+    bo_lop: chinh
+    ten: [mat_duong, via_he_le, nha_tuong, phuong_tien, nguoi_dong_vat, ket_cau_co_dinh, khac]
+    anh_xa: {mat_duong: 0, via_he_le: 1, nha_tuong: 2, ket_cau_co_dinh: 5, xe_may_xe_dap: 3, o_to: 3,
+             xe_tai_xe_buyt: 3, xe_tho_so: 3, nguoi: 4, dong_vat: 4, khac: 6}
+
+overlay:
+  to_bo_qua_trong: road
+
+nhan_so_bo:                     # prelabel_mask2former.py (Hướng dẫn v3 Phụ lục B)
+  mask2former:
+    model: facebook/mask2former-swin-large-mapillary-vistas-semantic
+    bo_lop: chinh
+    mac_dinh: khac              # trời, cây, cột, biển báo, thùng rác, nón, rào tạm... -> Khác
+    anh_xa:                     # ma lớp -> tên lớp Vistas (viết thường); '*' cuối = tiền tố
+      mat_duong: [road, "lane marking*", crosswalk - plain, manhole, catch basin, pothole, bike lane,
+                  service lane, parking]
+      via_he_le: [sidewalk, curb, curb cut, pedestrian area, terrain, sand]
+      nha_tuong: [building, wall, fence, bridge, tunnel]
+      ket_cau_co_dinh: [guard rail, barrier]     # sửa tay: khối bê tông tạm của công trình -> Khác
+      xe_may_xe_dap: [motorcycle, bicycle, motorcyclist, bicyclist, other rider]
+      o_to: [car]
+      xe_tai_xe_buyt: [truck, bus, trailer, caravan, on rails]
+      xe_tho_so: [wheeled slow, other vehicle]
+      nguoi: [person]
+      dong_vat: [ground animal, bird]
+      bo_qua: [ego vehicle, car mount, unlabeled]
