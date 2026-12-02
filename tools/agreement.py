@@ -1,31 +1,44 @@
-"""Độ trùng khớp giữa hai người gán cùng một bộ ảnh (hiệu chuẩn 20 ảnh, gán đôi 5% — Hướng dẫn v3 §10.1).
+"""Độ trùng khớp giữa hai người gán cùng một bộ ảnh (hiệu chuẩn, gán đôi).
 
 Cách dùng:
-  python tools/agreement.py <thư mục xuất A> <thư mục xuất B> [--min 0.95] [--lop tools/lop.yaml]
+  python tools/agreement.py <thư mục xuất A> <thư mục xuất B> [--min 0.95] [--cau-hinh <du_an.yaml>]
 
-Hai thư mục xuất LabelFlow (Semantic + region PNGs) từ hai project/hai máy; ảnh được ghép theo SHA-256
-của ảnh gốc trong manifest.json. In ra:
-  - Semantic: tỷ lệ pixel trùng lớp, chỉ tính pixel mà CẢ HAI người đều đã tô (khác 255), vì chỗ chưa tô
-    và Ignore template đều là 255. Lớp cũ bo_qua (doi_id trong lop.yaml) cũng tính là 255.
-  - Road Extent: IoU.
-Ảnh dưới ngưỡng --min được đánh dấu để hai người mở cạnh nhau và thống nhất quy tắc.
+Hai thư mục xuất LabelFlow từ hai project/hai máy; ảnh được ghép theo SHA-256 của ảnh gốc (sourceSha256).
+Với mỗi layer trong du_an.yaml:
+  - semantic: tỷ lệ pixel trùng lớp (sau khi đổi về ID dự án), chỉ tính pixel mà CẢ HAI người đều đã tô
+    (khác 255 trong bản xuất và khác bo_qua sau khi đổi).
+  - vung: IoU.
+Ảnh có layer semantic dưới ngưỡng --min được đánh dấu để hai người mở cạnh nhau và thống nhất quy tắc.
 """
 import argparse
-import json
 from pathlib import Path
 
 import numpy as np
 
-import lf_common as lf
+import lf  # noqa: F401
+from lf import cau_hinh
+from lf.chia_tap import ten_file
+from lf.xuat import BanXuat
 
 
-def index(root):
-    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-    return {img["sourceSha256"]: img for img in manifest["images"]}
+def chuan_bi(bx, cfg):
+    ctx, loi = {}, []
+    for ly in cfg.layer:
+        ctx[ly.ten], e = ly.xu_ly.chuan_bi(ly, bx.classes, cfg)
+        loi += e
+    if loi:
+        raise SystemExit(f"{bx.root}:\n  " + "\n  ".join(loi))
+    return ctx
 
 
-def mask(root, layer, img):
-    return lf.read_png(root / "masks" / layer / img["split"] / f"{img['id']}.png")
+def diem(ly, cfg, a, b, lut_a, lut_b):
+    """-> (tử, mẫu) của layer: semantic = (pixel trùng, pixel cả hai đã tô); vung = (giao, hợp)."""
+    if ly.kieu == "semantic":
+        ma, mb = lut_a[a], lut_b[b]
+        scored = (a != 255) & (b != 255) & (ma >= 0) & (mb >= 0) & (ma != cfg.bo_qua) & (mb != cfg.bo_qua)
+        return int(((ma == mb) & scored).sum()), int(scored.sum())
+    ra, rb = a == 1, b == 1
+    return int((ra & rb).sum()), int((ra | rb).sum())
 
 
 def main():
@@ -33,49 +46,50 @@ def main():
     ap.add_argument("a", type=Path)
     ap.add_argument("b", type=Path)
     ap.add_argument("--min", type=float, default=0.95, help="đánh dấu ảnh trùng dưới ngưỡng này")
-    ap.add_argument("--lop", type=Path, default=None)
+    cau_hinh.them_tham_so(ap)
     args = ap.parse_args()
-    cfg = lf.load_cfg(args.lop)
-    sem_layer, road_layer = cfg["labelflow"]["lop_semantic"], cfg["labelflow"]["lop_long_duong"]
-    to_ignore = [int(k) for k, v in (cfg["labelflow"].get("doi_id") or {}).items() if int(v) == cfg["bo_qua"]]
-
-    left, right = index(args.a), index(args.b)
+    cau_hinh.kiem_lop_cu(args)
+    cfg = cau_hinh.tim(args.cau_hinh, du_lieu=[args.a, args.b])
+    xa, xb = BanXuat(args.a), BanXuat(args.b)
+    ca, cb = chuan_bi(xa, cfg), chuan_bi(xb, cfg)
+    left = {img["sourceSha256"]: img for img in xa.images}
+    right = {img["sourceSha256"]: img for img in xb.images}
     shared = sorted(set(left) & set(right))
     if not shared:
         raise SystemExit("Không có ảnh chung (ghép theo SHA-256 ảnh gốc).")
-    total_equal = total_scored = inter = union = 0
+    tong = {ly.ten: [0, 0] for ly in cfg.layer}
     rows = []
     for sha in shared:
         ia, ib = left[sha], right[sha]
-        name = Path(ia["source"].replace("\\", "/")).name
-        a, b = mask(args.a, sem_layer, ia), mask(args.b, sem_layer, ib)
-        score = None
-        if a is not None and b is not None and a.shape == b.shape:
-            scored = (a != 255) & (b != 255) & ~np.isin(a, to_ignore) & ~np.isin(b, to_ignore)
-            n = int(scored.sum())
-            if n:
-                equal = int(((a == b) & scored).sum())
-                total_equal += equal
-                total_scored += n
-                score = equal / n
-        ra, rb = mask(args.a, road_layer, ia), mask(args.b, road_layer, ib)
-        iou = None
-        if ra is not None and rb is not None and ra.shape == rb.shape:
-            i, u = int(((ra == 1) & (rb == 1)).sum()), int(((ra == 1) | (rb == 1)).sum())
-            inter, union = inter + i, union + u
-            iou = i / u if u else None
-        rows.append((score, iou, name))
+        scores = {}
+        for ly in cfg.layer:
+            a, b = ly.xu_ly.doc(xa.root, ia, ly), ly.xu_ly.doc(xb.root, ib, ly)
+            if a is None or b is None or a.shape != b.shape:
+                scores[ly.ten] = None
+                continue
+            t, m = diem(ly, cfg, a, b, ca.get(ly.ten), cb.get(ly.ten))
+            tong[ly.ten][0] += t
+            tong[ly.ten][1] += m
+            scores[ly.ten] = t / m if m else None
+        rows.append((scores, ten_file(ia["source"])))
+
+    def khoa(r):
+        sem = [r[0][ly.ten] for ly in cfg.semantic if r[0][ly.ten] is not None]
+        return (not sem, min(sem) if sem else 0)
 
     print(f"{len(shared)} ảnh chung")
-    for score, iou, name in sorted(rows, key=lambda r: (r[0] is None, r[0] or 0)):
-        flag = "  <-- dưới ngưỡng" if score is not None and score < args.min else ""
-        s = "  n/a " if score is None else f"{score:6.1%}"
-        r = "  n/a " if iou is None else f"{iou:6.1%}"
-        print(f"  semantic {s}  road IoU {r}  {name}{flag}")
-    if total_scored:
-        print(f"Semantic trùng (không tính 255): {total_equal / total_scored:.2%} (mục tiêu {args.min:.0%})")
-    if union:
-        print(f"Road Extent IoU: {inter / union:.2%}")
+    for scores, name in sorted(rows, key=khoa):
+        thap = any(scores[ly.ten] is not None and scores[ly.ten] < args.min for ly in cfg.semantic)
+        cols = "  ".join(f"{ly.ten} {'IoU ' if ly.kieu == 'vung' else ''}"
+                         + ("  n/a " if scores[ly.ten] is None else f"{scores[ly.ten]:6.1%}") for ly in cfg.layer)
+        print(f"  {cols}  {name}" + ("  <-- dưới ngưỡng" if thap else ""))
+    for ly in cfg.layer:
+        t, m = tong[ly.ten]
+        if m:
+            if ly.kieu == "semantic":
+                print(f"{ly.ten}: trùng {t / m:.2%} trên pixel cả hai đã tô (mục tiêu {args.min:.0%})")
+            else:
+                print(f"{ly.ten}: IoU {t / m:.2%}")
 
 
 if __name__ == "__main__":

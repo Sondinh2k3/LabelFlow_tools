@@ -2,7 +2,8 @@
 từ thư mục xuất LabelFlow của các "khung rõ nhất" trong video test.
 
 Cách dùng:
-  python tools/test_events.py <thư mục xuất> <vnroad>/manifest/test_events.csv [--lop tools/lop.yaml]
+  python tools/du_an/vnroad/test_events.py <thư mục xuất> <vnroad>/manifest/test_events.csv
+         [--cau-hinh tools/du_an/vnroad/du_an.yaml]
 
 Cách gán trong LabelFlow (một project riêng cho video test):
   * Mỗi khung rõ nhất: mỗi vật một hộp bao trên layer "Candidate objects" (toàn bộ phần nhìn thấy, kể cả
@@ -18,11 +19,15 @@ xuất cùng bộ dữ liệu). Các cột khác của CSV giữ nguyên; 4 cộ
 import argparse
 import csv
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 
-import lf_common as lf
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))          # tools/ (gói lf)
+import lf  # noqa: E402,F401
+from lf import cau_hinh, chung  # noqa: E402
 
 
 def occupancy(road, x, y, w, h):
@@ -39,9 +44,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("export", type=Path)
     ap.add_argument("events", type=Path)
-    ap.add_argument("--lop", type=Path, default=None)
+    ap.add_argument("--cau-hinh", type=Path, default=HERE / "du_an.yaml")
     args = ap.parse_args()
-    road_layer = lf.load_cfg(args.lop)["labelflow"]["lop_long_duong"]
+    road_layer = cau_hinh.nap_hoac_thoat(args.cau_hinh).layer_theo_ten["road"].labelflow
     manifest = json.loads((args.export / "manifest.json").read_text(encoding="utf-8"))
     found = {}
     for img in manifest["images"]:
@@ -60,7 +65,7 @@ def main():
         if len(boxes) != len(ids):
             print(f"{name}: {len(boxes)} hộp bao nhưng Notes có {len(ids)} obj_id — bỏ qua khung này")
             continue
-        road = lf.read_png(args.export / road_rel)
+        road = chung.read_png(args.export / road_rel)
         if road is None or not (road == 1).any():
             print(f"{name}: khung chưa có đa giác Road Extent, muc_chiem = 0")
             road, road_rel = np.zeros((h, w), bool), ""

@@ -1,4 +1,4 @@
-"""Hàm hình học dùng chung cho lõi và plugin (thuật toán giữ nguyên từ lf_common.py cũ)."""
+"""Hàm hình học dùng chung cho lõi và plugin (thuật toán giữ nguyên từ lf_common.py cũ, đã xoá)."""
 from functools import lru_cache
 
 import cv2
